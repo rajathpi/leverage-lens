@@ -161,13 +161,23 @@
     return { type, d, chart };
   }
 
+  async function loadUnderlying({ kind, id }) {
+    if (kind === 'om-indexet') return get(`market-index/${id}`);
+    // Stock Guide serves the quote separately. Keep the product list usable without it.
+    const [stock, quote] = await Promise.all([
+      get(`stock-guide/${id}`),
+      get(`stock-guide/${id}/quote`).catch(() => null),
+    ]);
+    return { ...stock, quote };
+  }
+
   async function loadStock() {
     // Always fetch both kinds, so the type buttons only filter what is already here.
     const { issuer, sort } = state;
     const w = (dir) => listWarrants(view.id, issuer, dir, sort).catch(() => []);
     const c = (dir) => listCerts(view.id, issuer, dir, sort).catch(() => []);
     const [s, wl, ws, cl, cs] = await Promise.all([
-      get(view.kind === 'om-indexet' ? `market-index/${view.id}` : `market-guide/stock/${view.id}`),
+      loadUnderlying(view),
       w('long'), w('short'), c('long'), c('short'),
     ]);
     return { type: 'stock', s, w: [...wl, ...ws], c: [...cl, ...cs], capped: [wl, ws, cl, cs].some((a) => a.length >= LIMIT), issuer };
